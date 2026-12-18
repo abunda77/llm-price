@@ -1,0 +1,33 @@
+from __future__ import annotations
+
+import os
+
+from flask import Flask
+
+from .config import load_config
+
+
+def create_app(test_config: dict[str, object] | None = None) -> Flask:
+    app = Flask(__name__, instance_relative_config=True)
+    app.config.from_mapping(
+        DATABASE="instance/models.sqlite3",
+        SESSION_COOKIE_HTTPONLY=True,
+        SESSION_COOKIE_SAMESITE="Lax",
+        SESSION_COOKIE_SECURE=False,
+    )
+
+    if test_config is None:
+        app.config.update(load_config(os.environ))
+    else:
+        app.config.update(test_config)
+        missing = [
+            key
+            for key in ("SECRET_KEY", "OPENROUTER_API_KEY", "APP_USERNAME", "APP_PASSWORD")
+            if not app.config.get(key)
+        ]
+        if missing:
+            raise ValueError(
+                "Missing required app configuration: " + ", ".join(missing)
+            )
+
+    return app

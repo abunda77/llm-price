@@ -80,7 +80,8 @@ def _price_filter(name: str) -> Decimal | None:
         raise ValueError(f"Invalid price filter: {name}") from exc
     if not value.is_finite():
         raise ValueError(f"Invalid price filter: {name}")
-    return value
+    # The UI accepts USD per million tokens; the database stores USD per token.
+    return value / Decimal(1_000_000)
 
 
 def _filtered_models():

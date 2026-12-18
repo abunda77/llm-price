@@ -104,7 +104,7 @@ def test_price_filters_are_independent(client, app):
     login(client)
 
     response = client.get(
-        "/api/models?input_min=0.000005&output_max=0.000008"
+        "/api/models?input_min=5&output_max=8"
     )
 
     assert response.status_code == 200

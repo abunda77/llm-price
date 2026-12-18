@@ -6,6 +6,16 @@ from price_catalog import create_app
 from price_catalog.config import load_config, load_env_file
 
 
+@pytest.fixture
+def required_values():
+    return {
+        "OPENROUTER_API_KEY": "key-value",
+        "APP_USERNAME": "model-user",
+        "APP_PASSWORD": "secret-value",
+        "APP_SESSION_SECRET": "session-value",
+    }
+
+
 def test_missing_required_environment_values_fail_closed():
     with pytest.raises(ValueError) as error:
         load_config({})
@@ -33,8 +43,29 @@ def test_load_config_maps_required_values():
     assert settings["APP_PASSWORD"] == "secret-value"
     assert settings["SECRET_KEY"] == "session-value"
     assert settings["DATABASE"] == "instance/models.sqlite3"
+    assert settings["APP_PORT"] == 5000
     assert settings["SESSION_COOKIE_HTTPONLY"] is True
     assert settings["SESSION_COOKIE_SAMESITE"] == "Lax"
+
+
+def test_load_config_reads_port_from_environment(required_values):
+    settings = load_config({**required_values, "APP_PORT": "8080"})
+
+    assert settings["APP_PORT"] == 8080
+
+
+def test_load_config_blank_port_falls_back_to_default(required_values):
+    settings = load_config({**required_values, "APP_PORT": "  "})
+
+    assert settings["APP_PORT"] == 5000
+
+
+@pytest.mark.parametrize("raw", ["abc", "0", "65536", "-1", "80.5"])
+def test_load_config_rejects_invalid_port(required_values, raw):
+    with pytest.raises(ValueError) as error:
+        load_config({**required_values, "APP_PORT": raw})
+
+    assert "APP_PORT" in str(error.value)
 
 
 def test_create_app_uses_test_config(required_app_config):
@@ -52,7 +83,8 @@ def test_load_env_file_fills_missing_values_without_overriding_shell(tmp_path):
         "APP_USERNAME=file-user\n"
         "APP_PASSWORD=file-password\n"
         "APP_SESSION_SECRET=file-session-secret\n"
-        "DATABASE=file.sqlite3\n",
+        "DATABASE=file.sqlite3\n"
+        "APP_PORT=5055\n",
         encoding="utf-8",
     )
     environ = {"APP_USERNAME": "shell-user"}
@@ -65,4 +97,5 @@ def test_load_env_file_fills_missing_values_without_overriding_shell(tmp_path):
         "APP_PASSWORD": "file-password",
         "APP_SESSION_SECRET": "file-session-secret",
         "DATABASE": "file.sqlite3",
+        "APP_PORT": "5055",
     }

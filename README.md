@@ -29,10 +29,11 @@ $env:OPENROUTER_API_KEY = "your-openrouter-api-key"
 $env:APP_USERNAME = "your-login-name"
 $env:APP_PASSWORD = "choose-a-strong-password"
 $env:APP_SESSION_SECRET = (python -c "import secrets; print(secrets.token_hex(32))")
+$env:APP_PORT = "5000"
 $env:SESSION_COOKIE_SECURE = "false"
 ```
 
-`OPENROUTER_API_KEY`, `APP_USERNAME`, `APP_PASSWORD`, and `APP_SESSION_SECRET` are required. `DATABASE` optionally overrides the default database path `instance/models.sqlite3`. `SESSION_COOKIE_SECURE` defaults to false for localhost over HTTP; enable it when serving the app through HTTPS.
+`OPENROUTER_API_KEY`, `APP_USERNAME`, `APP_PASSWORD`, and `APP_SESSION_SECRET` are required. `DATABASE` optionally overrides the default database path `instance/models.sqlite3`. `APP_PORT` optionally overrides the listen port, default `5000`. `SESSION_COOKIE_SECURE` defaults to false for localhost over HTTP; enable it when serving the app through HTTPS.
 
 Do not commit real credentials, API keys, or session secrets. `.env` files and the local SQLite `instance/` directory are ignored by Git.
 
@@ -42,7 +43,7 @@ Do not commit real credentials, API keys, or session secrets. `.env` files and t
 python app.py
 ```
 
-Open <http://127.0.0.1:5000>. The app binds to `127.0.0.1` only. Sign in with `APP_USERNAME` and `APP_PASSWORD`.
+Open <http://127.0.0.1:5000> (or the port set in `APP_PORT`). The app binds to `127.0.0.1` only. Sign in with `APP_USERNAME` and `APP_PASSWORD`.
 
 On the first visit, the app fetches the OpenRouter model catalog and saves it in SQLite. Later page loads, keyword searches, suggestions, details, and comparisons use cached data. Use **Refresh harga** to fetch and replace the catalog snapshot. If a requested model detail is absent from the cache, the single-model OpenRouter endpoint is fetched once and cached.
 

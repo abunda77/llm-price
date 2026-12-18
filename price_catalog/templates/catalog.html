@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="id">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Harga Model OpenRouter</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+    <script defer src="{{ url_for('static', filename='catalog.js') }}"></script>
+  </head>
+  <body>
+    <main class="page-shell">
+      <header class="page-header">
+        <div>
+          <p class="eyebrow">OPENROUTER · KATALOG MODEL</p>
+          <h1>Harga model</h1>
+          <p class="muted">Terakhir diperbarui: {{ refreshed_at or "Belum pernah" }}</p>
+        </div>
+        <div class="header-actions">
+          <form method="post" action="{{ url_for('catalog.refresh') }}">
+            <button class="button button-primary" type="submit">Refresh harga</button>
+          </form>
+          <form method="post" action="{{ url_for('catalog.logout') }}">
+            <button class="button button-quiet" type="submit">Keluar</button>
+          </form>
+        </div>
+      </header>
+
+      <section class="catalog-card" aria-labelledby="search-title">
+        <h2 id="search-title">Cari dan filter model</h2>
+        <form id="filters" class="filters" method="get" action="{{ url_for('catalog.index') }}">
+          <div class="search-field">
+            <label for="search">Model atau kata kunci</label>
+            <input id="search" name="q" value="{{ filters.q }}" autocomplete="off"
+                   role="combobox" aria-autocomplete="list" aria-expanded="false"
+                   aria-controls="suggestions" placeholder="Contoh: Claude, vision, reasoning">
+            <ul id="suggestions" class="suggestions" role="listbox" hidden></ul>
+          </div>
+          <fieldset class="price-filters">
+            <legend>Harga input (USD per 1 juta token)</legend>
+            <label>Min <input name="input_min" type="number" min="0" step="any" value="{{ filters.input_min }}"></label>
+            <label>Max <input name="input_max" type="number" min="0" step="any" value="{{ filters.input_max }}"></label>
+          </fieldset>
+          <fieldset class="price-filters">
+            <legend>Harga output (USD per 1 juta token)</legend>
+            <label>Min <input name="output_min" type="number" min="0" step="any" value="{{ filters.output_min }}"></label>
+            <label>Max <input name="output_max" type="number" min="0" step="any" value="{{ filters.output_max }}"></label>
+          </fieldset>
+          <label class="sort-field" for="sort">Urutkan</label>
+          <select id="sort" name="sort">
+            <option value="name" {% if sort == "name" %}selected{% endif %}>Nama</option>
+            <option value="input" {% if sort == "input" %}selected{% endif %}>Harga input</option>
+            <option value="output" {% if sort == "output" %}selected{% endif %}>Harga output</option>
+          </select>
+          <button class="button button-quiet apply-filters" type="submit">Terapkan</button>
+        </form>
+      </section>
+
+      <section class="results-section" aria-label="Daftar model">
+        <div class="results-heading">
+          <h2>Model tersedia</h2>
+          <p id="results-status" class="muted" role="status">{{ models|length }} model</p>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th scope="col">Model</th>
+                <th scope="col">Deskripsi</th>
+                <th scope="col">Konteks</th>
+                <th scope="col">Harga input (USD / 1M tokens)</th>
+                <th scope="col">Harga output (USD / 1M tokens)</th>
+              </tr>
+            </thead>
+            <tbody id="model-rows">
+              {% for model in models %}
+                <tr>
+                  <td><strong>{{ model.name }}</strong><small>{{ model.id }}</small></td>
+                  <td>{{ model.description or "—" }}</td>
+                  <td>{{ "{:,}".format(model.context_length) if model.context_length else "—" }}</td>
+                  <td>{{ model.prompt_price|price_per_million }}</td>
+                  <td>{{ model.completion_price|price_per_million }}</td>
+                </tr>
+              {% else %}
+                <tr><td colspan="5" class="empty-state">Tidak ada model yang cocok.</td></tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </section>
+    </main>
+  </body>
+</html>

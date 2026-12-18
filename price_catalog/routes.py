@@ -2,13 +2,14 @@ from __future__ import annotations
 
 import hmac
 from datetime import datetime, timezone
+from decimal import Decimal, InvalidOperation
 from functools import wraps
 from typing import Callable, TypeVar
 
-from flask import Blueprint, current_app, redirect, render_template, request, session, url_for
+from flask import Blueprint, current_app, jsonify, redirect, render_template, request, session, url_for
 
 from .openrouter import OpenRouterError, fetch_models
-from .storage import get_refresh_time, replace_catalog
+from .storage import get_refresh_time, query_models, replace_catalog
 
 bp = Blueprint("catalog", __name__)
 View = TypeVar("View", bound=Callable[..., object])
@@ -69,14 +70,130 @@ def _refresh_catalog() -> str | None:
     return None
 
 
+def _price_filter(name: str) -> Decimal | None:
+    raw = request.args.get(name, "").strip()
+    if not raw:
+        return None
+    try:
+        value = Decimal(raw)
+    except InvalidOperation as exc:
+        raise ValueError(f"Invalid price filter: {name}") from exc
+    if not value.is_finite():
+        raise ValueError(f"Invalid price filter: {name}")
+    return value
+
+
+def _filtered_models():
+    return query_models(
+        current_app.config["DATABASE"],
+        query=request.args.get("q", "").strip(),
+        input_min=_price_filter("input_min"),
+        input_max=_price_filter("input_max"),
+        output_min=_price_filter("output_min"),
+        output_max=_price_filter("output_max"),
+    )
+
+
+def _sort_models(models):
+    sort = request.args.get("sort", "name")
+    if sort == "input":
+        field = "prompt_price"
+    elif sort == "output":
+        field = "completion_price"
+    else:
+        return sorted(models, key=lambda model: (model["name"].casefold(), model["id"]))
+
+    def key(model):
+        try:
+            price = Decimal(model[field]) if model[field] is not None else None
+        except InvalidOperation:
+            price = None
+        return (price is None, price or Decimal(0), model["name"].casefold())
+
+    return sorted(models, key=key)
+
+
+def _model_payload(model):
+    return {
+        key: model[key]
+        for key in (
+            "id",
+            "name",
+            "description",
+            "context_length",
+            "prompt_price",
+            "completion_price",
+            "input_modalities",
+            "output_modalities",
+        )
+    }
+
+
+def _ensure_initial_catalog() -> str | None:
+    if get_refresh_time(current_app.config["DATABASE"]) is None:
+        return _refresh_catalog()
+    return None
+
+
+@bp.app_template_filter("price_per_million")
+def price_per_million(value):
+    if value is None:
+        return "Not available"
+    try:
+        amount = Decimal(value) * Decimal(1_000_000)
+    except InvalidOperation:
+        return "Not available"
+    return f"${amount:,.2f}"
+
+
 @bp.get("/")
 @login_required
 def index():
-    if get_refresh_time(current_app.config["DATABASE"]) is None:
-        error = _refresh_catalog()
-        if error:
-            return f"Unable to load model catalog: {error}", 502
-    return "Catalog"
+    error = _ensure_initial_catalog()
+    if error:
+        return f"Unable to load model catalog: {error}", 502
+    try:
+        models = _sort_models(_filtered_models())
+    except ValueError as exc:
+        return str(exc), 400
+    filters = {name: request.args.get(name, "") for name in ("q", "input_min", "input_max", "output_min", "output_max")}
+    return render_template(
+        "catalog.html",
+        models=models,
+        refreshed_at=get_refresh_time(current_app.config["DATABASE"]),
+        filters=filters,
+        sort=request.args.get("sort", "name"),
+    )
+
+
+@bp.get("/api/models")
+@login_required
+def models_api():
+    try:
+        models = _sort_models(_filtered_models())
+    except ValueError as exc:
+        return jsonify({"error": str(exc)}), 400
+    return jsonify(
+        {
+            "models": [_model_payload(model) for model in models],
+            "refreshed_at": get_refresh_time(current_app.config["DATABASE"]),
+        }
+    )
+
+
+@bp.get("/api/suggest")
+@login_required
+def suggest():
+    query = request.args.get("q", "").strip()
+    if not query:
+        return jsonify([])
+    models = query_models(current_app.config["DATABASE"], query=query)[:10]
+    return jsonify(
+        [
+            {"id": model["id"], "name": model["name"], "description": model["description"]}
+            for model in models
+        ]
+    )
 
 
 @bp.post("/refresh")

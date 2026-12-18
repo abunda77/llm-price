@@ -4,18 +4,18 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Harga Model OpenRouter</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=Geist:wght@400;500;600&family=JetBrains+Mono:wght@400;500;600&display=swap">
     <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
     <script defer src="{{ url_for('static', filename='catalog.js') }}"></script>
   </head>
   <body>
-    <main class="page-shell">
-      <header class="page-header">
-        <div>
-          <p class="eyebrow">OPENROUTER · KATALOG MODEL</p>
-          <h1>Harga model</h1>
-          <p class="muted">Terakhir diperbarui: {{ refreshed_at or "Belum pernah" }}</p>
-        </div>
-        <div class="header-actions">
+    <header class="topbar">
+      <div class="topbar__inner">
+        <span class="wordmark">Katalog OpenRouter</span>
+        <p class="label topbar__meta">Terakhir diperbarui: <time>{{ refreshed_at or "Belum pernah" }}</time></p>
+        <div class="topbar__actions">
           <form method="post" action="{{ url_for('catalog.refresh') }}">
             <button class="button button-primary" type="submit">Refresh harga</button>
           </form>
@@ -23,72 +23,116 @@
             <button class="button button-quiet" type="submit">Keluar</button>
           </form>
         </div>
+      </div>
+    </header>
+
+    <main class="shell">
+      <header class="page-head">
+        <h1>Harga model</h1>
+        <p class="page-head__lede">Cari, saring, dan bandingkan harga input serta output model OpenRouter. Semua harga dalam USD per satu juta token.</p>
       </header>
 
-      <section class="catalog-card" aria-labelledby="search-title">
-        <h2 id="search-title">Cari dan filter model</h2>
+      <section class="workspace" aria-labelledby="search-title">
+        <div class="workspace__head">
+          <h2 id="search-title" class="workspace__title">Cari dan filter model</h2>
+          <p class="label">Filter berlaku otomatis</p>
+        </div>
         <form id="filters" class="filters" method="get" action="{{ url_for('catalog.index') }}">
-          <div class="search-field">
-            <label for="search">Model atau kata kunci</label>
-            <input id="search" name="q" value="{{ filters.q }}" autocomplete="off"
-                   role="combobox" aria-autocomplete="list" aria-expanded="false"
-                   aria-controls="suggestions" placeholder="Contoh: Claude, vision, reasoning">
-            <ul id="suggestions" class="suggestions" role="listbox" hidden></ul>
+          <div class="field field--search search-field">
+            <label class="field-label" for="search">Model atau kata kunci</label>
+            <div class="search-field__control">
+              <svg class="search-field__icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
+                <circle cx="7" cy="7" r="4.5"></circle>
+                <path d="M10.5 10.5 14 14" stroke-linecap="round"></path>
+              </svg>
+              <input id="search" name="q" type="text" value="{{ filters.q }}" autocomplete="off"
+                     role="combobox" aria-autocomplete="list" aria-expanded="false"
+                     aria-controls="suggestions" placeholder="Contoh: Claude, vision, reasoning">
+              <ul id="suggestions" class="suggestions" role="listbox" hidden></ul>
+            </div>
           </div>
+
           <fieldset class="price-filters">
-            <legend>Harga input (USD per 1 juta token)</legend>
-            <label>Min <input name="input_min" type="number" min="0" step="any" value="{{ filters.input_min }}"></label>
-            <label>Max <input name="input_max" type="number" min="0" step="any" value="{{ filters.input_max }}"></label>
+            <legend>Harga input (USD / 1M tokens)</legend>
+            <div class="price-pair">
+              <input name="input_min" type="number" min="0" step="any" value="{{ filters.input_min }}" placeholder="Min" aria-label="Harga input minimum">
+              <input name="input_max" type="number" min="0" step="any" value="{{ filters.input_max }}" placeholder="Max" aria-label="Harga input maksimum">
+            </div>
           </fieldset>
+
           <fieldset class="price-filters">
-            <legend>Harga output (USD per 1 juta token)</legend>
-            <label>Min <input name="output_min" type="number" min="0" step="any" value="{{ filters.output_min }}"></label>
-            <label>Max <input name="output_max" type="number" min="0" step="any" value="{{ filters.output_max }}"></label>
+            <legend>Harga output (USD / 1M tokens)</legend>
+            <div class="price-pair">
+              <input name="output_min" type="number" min="0" step="any" value="{{ filters.output_min }}" placeholder="Min" aria-label="Harga output minimum">
+              <input name="output_max" type="number" min="0" step="any" value="{{ filters.output_max }}" placeholder="Max" aria-label="Harga output maksimum">
+            </div>
           </fieldset>
-          <label class="sort-field" for="sort">Urutkan</label>
-          <select id="sort" name="sort">
-            <option value="name" {% if sort == "name" %}selected{% endif %}>Nama</option>
-            <option value="input" {% if sort == "input" %}selected{% endif %}>Harga input</option>
-            <option value="output" {% if sort == "output" %}selected{% endif %}>Harga output</option>
-          </select>
-          <button class="button button-quiet apply-filters" type="submit">Terapkan</button>
+
+          <div class="field field--sort">
+            <label class="field-label" for="sort">Urutkan</label>
+            <div class="select">
+              <select id="sort" name="sort">
+                <option value="name" {% if sort == "name" %}selected{% endif %}>Nama</option>
+                <option value="input" {% if sort == "input" %}selected{% endif %}>Harga input</option>
+                <option value="output" {% if sort == "output" %}selected{% endif %}>Harga output</option>
+              </select>
+            </div>
+          </div>
+
+          <button class="button button-quiet filters__submit" type="submit">Terapkan</button>
         </form>
       </section>
 
-      <section class="results-section" aria-label="Daftar model">
-        <div class="results-heading">
+      <section class="results" id="results" aria-label="Daftar model">
+        <div class="results__bar">
           <div>
-            <h2>Model tersedia</h2>
-            <p id="results-status" class="muted" role="status">{% if total %}Menampilkan {{ range_start }}–{{ range_end }} dari {{ total }} model{% else %}0 model{% endif %}</p>
+            <h2 class="results__title">Model tersedia</h2>
+            <p id="results-status" class="label results__status" role="status">{% if total %}Menampilkan {{ range_start }}–{{ range_end }} dari {{ total }} model{% else %}0 model{% endif %}</p>
           </div>
-          <div class="comparison-tools">
-            <span id="compare-count" class="muted">0 dari 2 dipilih</span>
+          <div class="compare-tools">
+            <span id="compare-count" class="label compare-count">0 dari 2 dipilih</span>
             <button id="compare-button" class="button button-primary" type="button" disabled>Bandingkan</button>
           </div>
         </div>
+
         <div class="table-wrap">
-          <table>
+          <table class="data-table">
             <thead>
               <tr>
                 <th scope="col">Model</th>
                 <th scope="col">Deskripsi</th>
-                <th scope="col">Konteks</th>
-                <th scope="col">Harga input (USD / 1M tokens)</th>
-                <th scope="col">Harga output (USD / 1M tokens)</th>
-                <th scope="col">Pilih untuk compare</th>
+                <th scope="col" class="col-num">Konteks</th>
+                <th scope="col" class="col-num">Harga input <span class="th-unit">USD / 1M tokens</span></th>
+                <th scope="col" class="col-num">Harga output <span class="th-unit">USD / 1M tokens</span></th>
+                <th scope="col">Bandingkan</th>
                 <th scope="col">Detail</th>
               </tr>
             </thead>
             <tbody id="model-rows">
               {% for model in models %}
                 <tr data-model-id="{{ model.id }}">
-                  <td><strong>{{ model.name }}</strong><small>{{ model.id }}</small></td>
-                  <td>{{ model.description or "—" }}</td>
-                  <td>{{ "{:,}".format(model.context_length) if model.context_length else "—" }}</td>
-                  <td>{{ model.prompt_price|price_per_million }}</td>
-                  <td>{{ model.completion_price|price_per_million }}</td>
-                  <td><input class="model-compare" type="checkbox" value="{{ model.id }}" aria-label="Pilih {{ model.name }} untuk perbandingan"></td>
-                  <td><button class="button button-quiet view-model" type="button" data-model-id="{{ model.id }}">View</button></td>
+                  <td data-label="Model">
+                    <div class="model-cell">
+                      <strong>{{ model.name }}</strong>
+                      <small>{{ model.id }}</small>
+                    </div>
+                  </td>
+                  <td data-label="Deskripsi"><span class="desc">{{ model.description or "—" }}</span></td>
+                  <td data-label="Konteks" class="col-num">
+                    <span class="num{% if not model.context_length %} is-na{% endif %}">{{ "{:,}".format(model.context_length) if model.context_length else "—" }}</span>
+                  </td>
+                  <td data-label="Input / 1M" class="col-num">
+                    <span class="num{% if model.prompt_price is none %} is-na{% endif %}">{{ model.prompt_price|price_per_million }}</span>
+                  </td>
+                  <td data-label="Output / 1M" class="col-num">
+                    <span class="num{% if model.completion_price is none %} is-na{% endif %}">{{ model.completion_price|price_per_million }}</span>
+                  </td>
+                  <td data-label="Bandingkan">
+                    <input class="model-compare" type="checkbox" value="{{ model.id }}" aria-label="Pilih {{ model.name }} untuk perbandingan">
+                  </td>
+                  <td data-label="Detail">
+                    <button class="button button-quiet button-small view-model" type="button" data-model-id="{{ model.id }}">Detail</button>
+                  </td>
                 </tr>
               {% else %}
                 <tr><td colspan="7" class="empty-state">Tidak ada model yang cocok.</td></tr>
@@ -96,29 +140,37 @@
             </tbody>
           </table>
         </div>
+
         <nav id="pagination" class="pagination" aria-label="Navigasi halaman"
              data-page="{{ page }}" data-pages="{{ pages }}" data-total="{{ total }}" data-per-page="{{ per_page }}">
           <button id="prev-page" class="button button-quiet" type="button" {% if page <= 1 %}disabled{% endif %}>Sebelumnya</button>
-          <span id="page-info" class="muted">Halaman {{ page }} dari {{ pages }}</span>
+          <span id="page-info" class="label">Halaman {{ page }} dari {{ pages }}</span>
           <button id="next-page" class="button button-quiet" type="button" {% if page >= pages %}disabled{% endif %}>Berikutnya</button>
         </nav>
       </section>
-
-      <dialog id="detail-dialog" class="model-dialog" aria-labelledby="detail-title">
-        <div class="dialog-heading">
-          <h2 id="detail-title">Detail model</h2>
-          <button class="button button-quiet dialog-close" type="button" data-close-dialog="detail-dialog">Tutup</button>
-        </div>
-        <div id="detail-content" aria-live="polite"></div>
-      </dialog>
-
-      <dialog id="compare-dialog" class="model-dialog" aria-labelledby="compare-title">
-        <div class="dialog-heading">
-          <h2 id="compare-title">Perbandingan model</h2>
-          <button class="button button-quiet dialog-close" type="button" data-close-dialog="compare-dialog">Tutup</button>
-        </div>
-        <div id="compare-content" aria-live="polite"></div>
-      </dialog>
     </main>
+
+    <footer class="colophon label">
+      <div class="colophon__inner">
+        <span>OpenRouter · Katalog harga model</span>
+        <span>Sumber data API OpenRouter · cache SQLite lokal</span>
+      </div>
+    </footer>
+
+    <dialog id="detail-dialog" class="dialog" aria-labelledby="detail-title">
+      <div class="dialog__head">
+        <h2 id="detail-title" class="dialog__title">Detail model</h2>
+        <button class="button button-quiet button-small" type="button" data-close-dialog="detail-dialog">Tutup</button>
+      </div>
+      <div id="detail-content" class="dialog__body" aria-live="polite"></div>
+    </dialog>
+
+    <dialog id="compare-dialog" class="dialog" aria-labelledby="compare-title">
+      <div class="dialog__head">
+        <h2 id="compare-title" class="dialog__title">Perbandingan model</h2>
+        <button class="button button-quiet button-small" type="button" data-close-dialog="compare-dialog">Tutup</button>
+      </div>
+      <div id="compare-content" class="dialog__body" aria-live="polite"></div>
+    </dialog>
   </body>
 </html>

@@ -1,26 +1,60 @@
 <!doctype html>
-<html lang="en">
+<html lang="id">
   <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>Sign in · OpenRouter Model Prices</title>
+    <title>Masuk · Harga Model OpenRouter</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=Geist:wght@400;500;600&family=JetBrains+Mono:wght@400;500;600&display=swap">
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
   </head>
-  <body>
-    <main>
-      <h1>OpenRouter Model Prices</h1>
-      <form method="post" action="{{ url_for('catalog.login') }}">
-        <label for="username">Username</label>
-        <input id="username" name="username" autocomplete="username" required>
+  <body class="auth">
+    <main class="auth__shell">
+      <section class="auth__brand" aria-labelledby="auth-headline">
+        <p class="label auth__mark">OpenRouter · Katalog</p>
+        <div>
+          <h1 id="auth-headline" class="auth__headline">Harga input dan output, per satu juta token.</h1>
+          <p class="auth__lede">Katalog pribadi untuk mencari, menyaring, dan membandingkan harga model OpenRouter. Data diambil dari API OpenRouter lalu disimpan di cache lokal.</p>
+        </div>
+        <dl class="auth__specs">
+          <div>
+            <dt>Sumber</dt>
+            <dd>API OpenRouter</dd>
+          </div>
+          <div>
+            <dt>Penyimpanan</dt>
+            <dd>SQLite lokal</dd>
+          </div>
+          <div>
+            <dt>Satuan</dt>
+            <dd>USD per 1 juta token</dd>
+          </div>
+        </dl>
+      </section>
 
-        <label for="password">Password</label>
-        <input id="password" name="password" type="password" autocomplete="current-password" required>
-
-        {% if error %}
-          <p role="alert">{{ error }}</p>
-        {% endif %}
-
-        <button type="submit">Sign in</button>
-      </form>
+      <section class="auth__panel" aria-labelledby="auth-title">
+        <div class="auth__form">
+          <div>
+            <h2 id="auth-title" class="auth__title">Masuk</h2>
+            <p class="auth__form-lede">Gunakan kredensial yang tersimpan di berkas <code>.env</code>.</p>
+          </div>
+          <form class="login-form" method="post" action="{{ url_for('catalog.login') }}">
+            <div class="field">
+              <label class="field-label" for="username">Nama pengguna</label>
+              <input id="username" name="username" type="text" autocomplete="username" required>
+            </div>
+            <div class="field">
+              <label class="field-label" for="password">Kata sandi</label>
+              <input id="password" name="password" type="password" autocomplete="current-password" required>
+            </div>
+            {% if error %}
+              <p class="form-error" role="alert">{{ error }}</p>
+            {% endif %}
+            <button class="button button-primary" type="submit">Masuk</button>
+          </form>
+        </div>
+      </section>
     </main>
   </body>
 </html>

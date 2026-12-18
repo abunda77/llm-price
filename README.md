@@ -57,6 +57,15 @@ On the first visit, the app fetches the OpenRouter model catalog and saves it in
 
 Input and output prices are shown in USD per million tokens. Models without a price or metadata show `Not available` rather than a fabricated zero.
 
+## Design system
+
+The visual system lives in two files: [`design.md`](design.md) (genre, theme, typography,
+motion, CTA voice) and `price_catalog/static/tokens.css` (every colour, font, space,
+motion, radius, shadow, and layer token). `style.css` imports the tokens and references
+them by name — no inline colour or font values anywhere. Fonts (Space Grotesk, Geist,
+JetBrains Mono) load from Google Fonts, so the first paint needs network access; without
+it the pages fall back to the system stack.
+
 ## VPS later
 
 VPS deployment is not part of this first version. Do not expose Flask's development server directly to the internet. A future VPS setup should use a production WSGI server behind HTTPS/reverse proxy and enable secure session cookies.

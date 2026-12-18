@@ -4,6 +4,7 @@
   const suggestions = document.querySelector("#suggestions");
   const rows = document.querySelector("#model-rows");
   const status = document.querySelector("#results-status");
+  const results = document.querySelector("#results");
   const compareButton = document.querySelector("#compare-button");
   const compareCount = document.querySelector("#compare-count");
   const detailDialog = document.querySelector("#detail-dialog");
@@ -81,11 +82,14 @@
     return `$${numeric.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
   }
 
-  function addCell(row, value, className) {
+  function dataCell(label, content, className) {
     const cell = document.createElement("td");
-    if (className) cell.className = className;
-    cell.textContent = value;
-    row.append(cell);
+    cell.dataset.label = label;
+    const wrapper = document.createElement("span");
+    wrapper.className = className || "";
+    wrapper.textContent = content;
+    cell.append(wrapper);
+    return cell;
   }
 
   function renderModels(models) {
@@ -98,24 +102,67 @@
       cell.textContent = "Tidak ada model yang cocok.";
       row.append(cell);
       rows.append(row);
+      updateCompareCount();
       return;
     }
 
     for (const model of models) {
       const row = document.createElement("tr");
+      row.dataset.modelId = model.id;
+      row.classList.toggle("is-selected", selectedModels.has(model.id));
+
       const identity = document.createElement("td");
+      identity.dataset.label = "Model";
+      const identityBody = document.createElement("div");
+      identityBody.className = "model-cell";
       const name = document.createElement("strong");
       name.textContent = model.name;
       const id = document.createElement("small");
       id.textContent = model.id;
-      identity.append(name, id);
+      identityBody.append(name, id);
+      identity.append(identityBody);
       row.append(identity);
-      addCell(row, model.description || "—");
-      addCell(row, model.context_length ? Number(model.context_length).toLocaleString() : "—");
-      addCell(row, formatPrice(model.prompt_price), "price-cell");
-      addCell(row, formatPrice(model.completion_price), "price-cell");
+
+      const description = document.createElement("td");
+      description.dataset.label = "Deskripsi";
+      const descriptionBody = document.createElement("span");
+      descriptionBody.className = "desc";
+      descriptionBody.textContent = model.description || "—";
+      description.append(descriptionBody);
+      row.append(description);
+
+      const context = document.createElement("td");
+      context.dataset.label = "Konteks";
+      context.className = "col-num";
+      const contextValue = document.createElement("span");
+      contextValue.className = model.context_length ? "num" : "num is-na";
+      contextValue.textContent = model.context_length
+        ? Number(model.context_length).toLocaleString()
+        : "—";
+      context.append(contextValue);
+      row.append(context);
+
+      const inputPrice = dataCell(
+        "Input / 1M",
+        formatPrice(model.prompt_price),
+        model.prompt_price === null || model.prompt_price === undefined || model.prompt_price === ""
+          ? "num is-na"
+          : "num",
+      );
+      const outputPrice = dataCell(
+        "Output / 1M",
+        formatPrice(model.completion_price),
+        model.completion_price === null || model.completion_price === undefined || model.completion_price === ""
+          ? "num is-na"
+          : "num",
+      );
+      for (const priceCell of [inputPrice, outputPrice]) {
+        priceCell.classList.add("col-num");
+        row.append(priceCell);
+      }
 
       const compareCell = document.createElement("td");
+      compareCell.dataset.label = "Bandingkan";
       const checkbox = document.createElement("input");
       checkbox.type = "checkbox";
       checkbox.className = "model-compare";
@@ -126,13 +173,15 @@
       row.append(compareCell);
 
       const actionCell = document.createElement("td");
+      actionCell.dataset.label = "Detail";
       const viewButton = document.createElement("button");
       viewButton.type = "button";
-      viewButton.className = "button button-quiet view-model";
+      viewButton.className = "button button-quiet button-small view-model";
       viewButton.dataset.modelId = model.id;
-      viewButton.textContent = "View";
+      viewButton.textContent = "Detail";
       actionCell.append(viewButton);
       row.append(actionCell);
+
       rows.append(row);
     }
     updateCompareCount();
@@ -156,9 +205,16 @@
     }
   }
 
+  function setLoading(loading) {
+    if (!results) return;
+    results.classList.toggle("is-loading", loading);
+    results.setAttribute("aria-busy", String(loading));
+  }
+
   async function loadModels(page = currentPage) {
     const query = parameters(page);
     const requestId = ++modelsRequestNumber;
+    setLoading(true);
     try {
       const response = await fetch(`/api/models?${query.toString()}`, {
         headers: { Accept: "application/json" },
@@ -170,6 +226,8 @@
       updatePagination(data.page, data.pages, data.total, data.per_page);
     } catch (error) {
       if (requestId === modelsRequestNumber) status.textContent = error.message;
+    } finally {
+      if (requestId === modelsRequestNumber) setLoading(false);
     }
   }
 
@@ -201,8 +259,17 @@
     heading.textContent = label;
     const content = document.createElement("span");
     content.textContent = value || "Not available";
+    if (!value) content.classList.add("is-na");
     row.append(heading, content);
     container.append(row);
+  }
+
+  function setNote(container, message, isError) {
+    container.replaceChildren();
+    const note = document.createElement("p");
+    note.className = isError ? "dialog__note dialog__note--error" : "dialog__note";
+    note.textContent = message;
+    container.append(note);
   }
 
   function renderDetail(model) {
@@ -211,12 +278,16 @@
     heading.className = "model-id";
     heading.textContent = model.id;
     detailContent.append(heading);
-    appendDetailField(detailContent, "Description", model.description);
-    appendDetailField(detailContent, "Input price (USD / 1M tokens)", formatPrice(model.prompt_price));
-    appendDetailField(detailContent, "Output price (USD / 1M tokens)", formatPrice(model.completion_price));
-    appendDetailField(detailContent, "Context length", model.context_length ? Number(model.context_length).toLocaleString() : null);
-    appendDetailField(detailContent, "Input modalities", (model.input_modalities || []).join(", "));
-    appendDetailField(detailContent, "Output modalities", (model.output_modalities || []).join(", "));
+    appendDetailField(detailContent, "Deskripsi", model.description);
+    appendDetailField(detailContent, "Harga input (USD / 1M tokens)", formatPrice(model.prompt_price));
+    appendDetailField(detailContent, "Harga output (USD / 1M tokens)", formatPrice(model.completion_price));
+    appendDetailField(
+      detailContent,
+      "Konteks",
+      model.context_length ? Number(model.context_length).toLocaleString() : null,
+    );
+    appendDetailField(detailContent, "Modalitas input", (model.input_modalities || []).join(", "));
+    appendDetailField(detailContent, "Modalitas output", (model.output_modalities || []).join(", "));
   }
 
   function openModelPath(modelId) {
@@ -224,16 +295,18 @@
   }
 
   async function showDetail(modelId) {
-    detailContent.textContent = "Memuat detail…";
+    setNote(detailContent, "Memuat detail…", false);
     detailDialog.showModal();
     try {
-      const response = await fetch(`/api/models/${openModelPath(modelId)}`, { headers: { Accept: "application/json" } });
+      const response = await fetch(`/api/models/${openModelPath(modelId)}`, {
+        headers: { Accept: "application/json" },
+      });
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || "Detail model tidak tersedia.");
       document.querySelector("#detail-title").textContent = data.name;
       renderDetail(data);
     } catch (error) {
-      detailContent.textContent = error.message;
+      setNote(detailContent, error.message, true);
     }
   }
 
@@ -253,13 +326,16 @@
     table.append(head);
     const body = document.createElement("tbody");
     const fields = [
-      ["Model ID", (model) => model.id],
-      ["Description", (model) => model.description],
-      ["Input price (USD / 1M tokens)", (model) => formatPrice(model.prompt_price)],
-      ["Output price (USD / 1M tokens)", (model) => formatPrice(model.completion_price)],
-      ["Context length", (model) => model.context_length ? Number(model.context_length).toLocaleString() : null],
-      ["Input modalities", (model) => (model.input_modalities || []).join(", ")],
-      ["Output modalities", (model) => (model.output_modalities || []).join(", ")],
+      ["ID model", (model) => model.id],
+      ["Deskripsi", (model) => model.description],
+      ["Harga input (USD / 1M tokens)", (model) => formatPrice(model.prompt_price)],
+      ["Harga output (USD / 1M tokens)", (model) => formatPrice(model.completion_price)],
+      [
+        "Konteks",
+        (model) => (model.context_length ? Number(model.context_length).toLocaleString() : null),
+      ],
+      ["Modalitas input", (model) => (model.input_modalities || []).join(", ")],
+      ["Modalitas output", (model) => (model.output_modalities || []).join(", ")],
     ];
     for (const [label, valueFor] of fields) {
       const row = document.createElement("tr");
@@ -289,6 +365,8 @@
     }
     if (checkbox.checked) selectedModels.add(checkbox.value);
     else selectedModels.delete(checkbox.value);
+    const row = checkbox.closest("tr");
+    if (row) row.classList.toggle("is-selected", checkbox.checked);
     updateCompareCount();
   });
 
@@ -297,21 +375,25 @@
       if (selectedModels.size !== 2) return;
       const query = new URLSearchParams();
       for (const id of selectedModels) query.append("model_id", id);
-      compareContent.textContent = "Memuat perbandingan…";
+      setNote(compareContent, "Memuat perbandingan…", false);
       compareDialog.showModal();
       try {
-        const response = await fetch(`/api/compare?${query.toString()}`, { headers: { Accept: "application/json" } });
+        const response = await fetch(`/api/compare?${query.toString()}`, {
+          headers: { Accept: "application/json" },
+        });
         const data = await response.json();
         if (!response.ok) throw new Error(data.error || "Perbandingan tidak tersedia.");
         renderComparison(data.models);
       } catch (error) {
-        compareContent.textContent = error.message;
+        setNote(compareContent, error.message, true);
       }
     });
   }
 
   document.querySelectorAll("[data-close-dialog]").forEach((button) => {
-    button.addEventListener("click", () => document.getElementById(button.dataset.closeDialog).close());
+    button.addEventListener("click", () => {
+      document.getElementById(button.dataset.closeDialog).close();
+    });
   });
 
   search.addEventListener("input", () => {

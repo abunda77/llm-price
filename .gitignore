@@ -5,3 +5,5 @@ __pycache__/
 instance/
 .worktrees/
 .superpowers/
+.codegraph/
+.hallmark/

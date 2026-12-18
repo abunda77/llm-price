@@ -30,4 +30,9 @@ def create_app(test_config: dict[str, object] | None = None) -> Flask:
                 "Missing required app configuration: " + ", ".join(missing)
             )
 
+    from .routes import bp
+    from .storage import init_db
+
+    app.register_blueprint(bp)
+    init_db(str(app.config["DATABASE"]))
     return app

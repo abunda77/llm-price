@@ -95,12 +95,13 @@ git commit -m "create Flask app skeleton and environment config"
 - Create: `price_catalog/storage.py`
 - Create: `price_catalog/routes.py`
 - Create: `price_catalog/templates/login.html`
+- Modify: `price_catalog/__init__.py` (register routes and initialize SQLite at app startup)
 - Test: `tests/test_auth.py`
 - Test: `tests/test_storage.py`
 
 **Interfaces:**
 - Consumes: Task 1's `create_app`, `ModelRecord`, and `DATABASE` config.
-- Produces: `init_db(database: str) -> None`, `replace_catalog(database: str, models: Sequence[ModelRecord], refreshed_at: str) -> None`, `cache_model(database: str, model: ModelRecord) -> None`, `get_model(database: str, model_id: str) -> ModelRecord | None`, and `query_models(database: str, query: str = "", input_min: Decimal | None = None, input_max: Decimal | None = None, output_min: Decimal | None = None, output_max: Decimal | None = None) -> list[ModelRecord]`.
+- Produces: `init_db(database: str) -> None`, `replace_catalog(database: str, models: Sequence[ModelRecord], refreshed_at: str) -> None`, `cache_model(database: str, model: ModelRecord) -> None`, `get_model(database: str, model_id: str) -> ModelRecord | None`, `get_refresh_time(database: str) -> str | None`, and `query_models(database: str, query: str = "", input_min: Decimal | None = None, input_max: Decimal | None = None, output_min: Decimal | None = None, output_max: Decimal | None = None) -> list[ModelRecord]`.
 - Produces routes: `GET/POST /login`, `POST /logout`, and protected `GET /`.
 
 - [ ] **Step 1: Write failing SQLite and authentication tests**
@@ -142,7 +143,7 @@ git commit -m "add SQLite catalog storage and login"
 - Test: `tests/test_refresh.py`
 
 **Interfaces:**
-- Consumes: Task 2's `replace_catalog`, `get_model`, and session protection.
+- Consumes: Task 2's `replace_catalog`, `get_model`, `get_refresh_time`, and session protection.
 - Produces: `normalize_model(record: Mapping[str, object]) -> ModelRecord`, `fetch_models(api_key: str) -> list[ModelRecord]`, and `fetch_model(api_key: str, model_id: str) -> ModelRecord` using `https://openrouter.ai/api/v1`.
 - Produces protected `POST /refresh`; records use OpenRouter's `id`, `name`, `description`, context length, pricing, and input/output modalities when present.
 
@@ -200,7 +201,7 @@ git commit -m "fetch and cache OpenRouter model catalog"
 - Test: `tests/test_catalog_views.py`
 
 **Interfaces:**
-- Consumes: Task 2 `query_models`; Task 3 normalized records.
+- Consumes: Task 2 `query_models` and `get_refresh_time`; Task 3 normalized records.
 - Produces: `GET /api/suggest?q=<text>` returning at most 10 cached `{id, name, description}` matches, plus `GET /api/models` returning the currently filtered model rows.
 
 - [ ] **Step 1: Write failing route tests**

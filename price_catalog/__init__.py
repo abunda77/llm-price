@@ -4,7 +4,7 @@ import os
 
 from flask import Flask
 
-from .config import load_config
+from .config import load_config, load_env_file
 
 
 def create_app(test_config: dict[str, object] | None = None) -> Flask:
@@ -17,6 +17,7 @@ def create_app(test_config: dict[str, object] | None = None) -> Flask:
     )
 
     if test_config is None:
+        load_env_file()
         app.config.update(load_config(os.environ))
     else:
         app.config.update(test_config)

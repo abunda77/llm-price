@@ -59,7 +59,7 @@
         <div class="results-heading">
           <div>
             <h2>Model tersedia</h2>
-            <p id="results-status" class="muted" role="status">{{ models|length }} model</p>
+            <p id="results-status" class="muted" role="status">{% if total %}Menampilkan {{ range_start }}–{{ range_end }} dari {{ total }} model{% else %}0 model{% endif %}</p>
           </div>
           <div class="comparison-tools">
             <span id="compare-count" class="muted">0 dari 2 dipilih</span>
@@ -96,6 +96,12 @@
             </tbody>
           </table>
         </div>
+        <nav id="pagination" class="pagination" aria-label="Navigasi halaman"
+             data-page="{{ page }}" data-pages="{{ pages }}" data-total="{{ total }}" data-per-page="{{ per_page }}">
+          <button id="prev-page" class="button button-quiet" type="button" {% if page <= 1 %}disabled{% endif %}>Sebelumnya</button>
+          <span id="page-info" class="muted">Halaman {{ page }} dari {{ pages }}</span>
+          <button id="next-page" class="button button-quiet" type="button" {% if page >= pages %}disabled{% endif %}>Berikutnya</button>
+        </nav>
       </section>
 
       <dialog id="detail-dialog" class="model-dialog" aria-labelledby="detail-title">

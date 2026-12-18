@@ -10,16 +10,24 @@
   const detailContent = document.querySelector("#detail-content");
   const compareDialog = document.querySelector("#compare-dialog");
   const compareContent = document.querySelector("#compare-content");
-  if (!form || !search || !suggestions || !rows || !status) return;
+  const pagination = document.querySelector("#pagination");
+  const prevPage = document.querySelector("#prev-page");
+  const nextPage = document.querySelector("#next-page");
+  const pageInfo = document.querySelector("#page-info");
+  if (!form || !search || !suggestions || !rows || !status || !pagination) return;
 
   const selectedModels = new Set();
   let activeIndex = -1;
   let debounceTimer;
   let requestNumber = 0;
+  let modelsRequestNumber = 0;
+  let currentPage = Number(pagination.dataset.page) || 1;
   let currentSuggestions = [];
 
-  function parameters() {
-    return new URLSearchParams(new FormData(form));
+  function parameters(page = currentPage) {
+    const query = new URLSearchParams(new FormData(form));
+    query.set("page", String(page));
+    return query;
   }
 
   function setSuggestionsVisible(visible) {
@@ -63,7 +71,7 @@
   function selectSuggestion(item) {
     search.value = item.id;
     setSuggestionsVisible(false);
-    loadModels();
+    loadModels(1);
   }
 
   function formatPrice(value) {
@@ -90,7 +98,6 @@
       cell.textContent = "Tidak ada model yang cocok.";
       row.append(cell);
       rows.append(row);
-      status.textContent = "0 model";
       return;
     }
 
@@ -128,21 +135,41 @@
       row.append(actionCell);
       rows.append(row);
     }
-    status.textContent = `${models.length} model`;
     updateCompareCount();
   }
 
-  async function loadModels() {
-    const query = parameters();
+  function updatePagination(page, pages, total, perPage) {
+    currentPage = page;
+    pagination.dataset.page = String(page);
+    pagination.dataset.pages = String(pages);
+    pagination.dataset.total = String(total);
+    pagination.dataset.perPage = String(perPage);
+    if (prevPage) prevPage.disabled = page <= 1;
+    if (nextPage) nextPage.disabled = page >= pages;
+    if (pageInfo) pageInfo.textContent = `Halaman ${page} dari ${pages}`;
+    if (total) {
+      const start = (page - 1) * perPage + 1;
+      const end = Math.min(page * perPage, total);
+      status.textContent = `Menampilkan ${start}–${end} dari ${total} model`;
+    } else {
+      status.textContent = "0 model";
+    }
+  }
+
+  async function loadModels(page = currentPage) {
+    const query = parameters(page);
+    const requestId = ++modelsRequestNumber;
     try {
       const response = await fetch(`/api/models?${query.toString()}`, {
         headers: { Accept: "application/json" },
       });
       const data = await response.json();
+      if (requestId !== modelsRequestNumber) return;
       if (!response.ok) throw new Error(data.error || "Gagal memuat model.");
       renderModels(data.models);
+      updatePagination(data.page, data.pages, data.total, data.per_page);
     } catch (error) {
-      status.textContent = error.message;
+      if (requestId === modelsRequestNumber) status.textContent = error.message;
     }
   }
 
@@ -290,10 +317,11 @@
   search.addEventListener("input", () => {
     const query = search.value;
     const requestId = ++requestNumber;
+    currentPage = 1;
     clearTimeout(debounceTimer);
     debounceTimer = setTimeout(() => {
       loadSuggestions(query, requestId);
-      loadModels();
+      loadModels(1);
     }, 180);
   });
 
@@ -327,15 +355,32 @@
   form.addEventListener("submit", (event) => {
     event.preventDefault();
     setSuggestionsVisible(false);
-    loadModels();
+    loadModels(1);
   });
   for (const input of form.querySelectorAll('input[type="number"], select')) {
-    input.addEventListener("input", loadModels);
-    input.addEventListener("change", loadModels);
+    input.addEventListener("input", () => loadModels(1));
+    input.addEventListener("change", () => loadModels(1));
   }
   document.addEventListener("click", (event) => {
     if (!form.contains(event.target)) setSuggestionsVisible(false);
   });
 
+  if (prevPage) {
+    prevPage.addEventListener("click", () => {
+      if (currentPage > 1) loadModels(currentPage - 1);
+    });
+  }
+  if (nextPage) {
+    nextPage.addEventListener("click", () => {
+      if (currentPage < Number(pagination.dataset.pages)) loadModels(currentPage + 1);
+    });
+  }
+
+  updatePagination(
+    Number(pagination.dataset.page) || 1,
+    Number(pagination.dataset.pages) || 1,
+    Number(pagination.dataset.total) || 0,
+    Number(pagination.dataset.perPage) || 25,
+  );
   updateCompareCount();
 })();

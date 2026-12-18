@@ -1,6 +1,10 @@
 from __future__ import annotations
 
-from collections.abc import Mapping
+import os
+from collections.abc import Mapping, MutableMapping
+from pathlib import Path
+
+from dotenv import dotenv_values
 
 
 _REQUIRED_ENV = (
@@ -9,6 +13,23 @@ _REQUIRED_ENV = (
     "APP_PASSWORD",
     "APP_SESSION_SECRET",
 )
+
+
+DEFAULT_ENV_FILE = Path(__file__).resolve().parent.parent / ".env"
+
+
+def load_env_file(
+    path: Path | None = None,
+    environ: MutableMapping[str, str] | None = None,
+) -> None:
+    """Load missing settings from a local .env without overriding shell values."""
+    env_path = path or DEFAULT_ENV_FILE
+    if not env_path.is_file():
+        return
+    target = os.environ if environ is None else environ
+    for name, value in dotenv_values(env_path, encoding="utf-8").items():
+        if value is not None and name not in target:
+            target[name] = value
 
 
 def load_config(environ: Mapping[str, str]) -> dict[str, object]:

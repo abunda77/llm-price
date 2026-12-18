@@ -15,7 +15,14 @@ py -3.11 -m venv .venv
 python -m pip install -r requirements.txt
 ```
 
-Set the required environment variables in the same PowerShell session. `.env.example` is a reference; the app reads process environment variables and does not load a `.env` file automatically.
+Create a local `.env` file from `.env.example` and fill in the required values. The app loads `.env` from the project root automatically at startup. Values already set in the shell take precedence over `.env` values.
+
+```powershell
+Copy-Item .env.example .env
+# Edit .env and fill in real values; do not commit it.
+```
+
+Alternatively, export values in the PowerShell session:
 
 ```powershell
 $env:OPENROUTER_API_KEY = "your-openrouter-api-key"
@@ -42,6 +49,7 @@ On the first visit, the app fetches the OpenRouter model catalog and saves it in
 ## Features
 
 - Search by model ID, name, or description; suggestions appear as you type and come from the local cache.
+- Browse results in pages of 25 models; search, filter, and sort reset to page 1 while page navigation preserves the active query and filters.
 - Independently filter input and output price ranges and sort by model name or either price.
 - View model prices, context length, description, and input/output modalities.
 - Select exactly two models for side-by-side comparison.

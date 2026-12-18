@@ -12,6 +12,7 @@ from .openrouter import OpenRouterError, fetch_model, fetch_models
 from .storage import cache_model, get_model, get_refresh_time, query_models, replace_catalog
 
 bp = Blueprint("catalog", __name__)
+PER_PAGE = 25
 View = TypeVar("View", bound=Callable[..., object])
 
 
@@ -114,6 +115,26 @@ def _sort_models(models):
     return sorted(models, key=key)
 
 
+def _paginate_models(models):
+    total = len(models)
+    pages = max(1, (total + PER_PAGE - 1) // PER_PAGE)
+    try:
+        page = int(request.args.get("page", "1"))
+    except (TypeError, ValueError):
+        page = 1
+    page = min(max(page, 1), pages)
+    start = (page - 1) * PER_PAGE
+    return {
+        "models": models[start : start + PER_PAGE],
+        "page": page,
+        "pages": pages,
+        "total": total,
+        "per_page": PER_PAGE,
+        "range_start": start + 1 if total else 0,
+        "range_end": min(start + PER_PAGE, total),
+    }
+
+
 def _model_payload(model):
     return {
         key: model[key]
@@ -154,16 +175,22 @@ def index():
     if error:
         return f"Unable to load model catalog: {error}", 502
     try:
-        models = _sort_models(_filtered_models())
+        pagination = _paginate_models(_sort_models(_filtered_models()))
     except ValueError as exc:
         return str(exc), 400
     filters = {name: request.args.get(name, "") for name in ("q", "input_min", "input_max", "output_min", "output_max")}
     return render_template(
         "catalog.html",
-        models=models,
+        models=pagination["models"],
         refreshed_at=get_refresh_time(current_app.config["DATABASE"]),
         filters=filters,
         sort=request.args.get("sort", "name"),
+        page=pagination["page"],
+        pages=pagination["pages"],
+        total=pagination["total"],
+        per_page=pagination["per_page"],
+        range_start=pagination["range_start"],
+        range_end=pagination["range_end"],
     )
 
 
@@ -171,12 +198,16 @@ def index():
 @login_required
 def models_api():
     try:
-        models = _sort_models(_filtered_models())
+        pagination = _paginate_models(_sort_models(_filtered_models()))
     except ValueError as exc:
         return jsonify({"error": str(exc)}), 400
     return jsonify(
         {
-            "models": [_model_payload(model) for model in models],
+            "models": [_model_payload(model) for model in pagination["models"]],
+            "page": pagination["page"],
+            "pages": pagination["pages"],
+            "total": pagination["total"],
+            "per_page": pagination["per_page"],
             "refreshed_at": get_refresh_time(current_app.config["DATABASE"]),
         }
     )

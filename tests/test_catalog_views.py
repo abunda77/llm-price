@@ -1,7 +1,5 @@
 from __future__ import annotations
 
-import json
-
 from price_catalog.storage import replace_catalog
 
 
@@ -109,3 +107,110 @@ def test_price_filters_are_independent(client, app):
 
     assert response.status_code == 200
     assert [item["id"] for item in response.get_json()["models"]] == ["vendor/balanced"]
+
+
+def test_models_api_paginates_results_and_reports_totals(client, app):
+    models = [
+        model(f"vendor/model-{index:02d}", f"Model {index:02d}", "", "0.000001", "0.000002")
+        for index in range(1, 31)
+    ]
+    replace_catalog(app.config["DATABASE"], models, "2025-01-01T00:00:00Z")
+    login(client)
+
+    response = client.get("/api/models")
+    data = response.get_json()
+
+    assert response.status_code == 200
+    assert data["total"] == 30
+    assert data["page"] == 1
+    assert data["pages"] == 2
+    assert data["per_page"] == 25
+    assert len(data["models"]) == 25
+    assert data["models"][0]["name"] == "Model 01"
+    assert data["models"][-1]["name"] == "Model 25"
+
+    second = client.get("/api/models?page=2").get_json()
+    assert second["page"] == 2
+    assert len(second["models"]) == 5
+    assert second["models"][0]["name"] == "Model 26"
+    assert second["models"][-1]["name"] == "Model 30"
+
+
+def test_catalog_renders_only_current_page(client, app):
+    models = [
+        model(f"vendor/model-{index:02d}", f"Model {index:02d}", "", "0.000001", "0.000002")
+        for index in range(1, 31)
+    ]
+    replace_catalog(app.config["DATABASE"], models, "2025-01-01T00:00:00Z")
+    login(client)
+
+    first_page = client.get("/")
+    assert first_page.status_code == 200
+    assert first_page.data.count(b'<tr data-model-id="') == 25
+    assert b"Model 01" in first_page.data
+    assert b"Model 26" not in first_page.data
+    assert b"Halaman 1 dari 2" in first_page.data
+
+    second_page = client.get("/?page=2")
+    assert second_page.status_code == 200
+    assert second_page.data.count(b'<tr data-model-id="') == 5
+    assert b"Model 26" in second_page.data
+    assert b"Model 01" not in second_page.data
+    assert b"Halaman 2 dari 2" in second_page.data
+
+
+def test_paginated_search_applies_query_and_page(client, app):
+    models = [
+        model(f"vendor/match-{index:02d}", f"Matching {index:02d}", "common term", "0.000001", "0.000002")
+        for index in range(1, 31)
+    ]
+    models.extend(
+        model(f"vendor/other-{index:02d}", f"Other {index:02d}", "different term", "0.000001", "0.000002")
+        for index in range(1, 4)
+    )
+    replace_catalog(app.config["DATABASE"], models, "2025-01-01T00:00:00Z")
+    login(client)
+
+    response = client.get("/api/models?q=matching&page=2")
+    data = response.get_json()
+
+    assert response.status_code == 200
+    assert data["total"] == 30
+    assert data["pages"] == 2
+    assert data["page"] == 2
+    assert len(data["models"]) == 5
+    assert all(item["name"].startswith("Matching") for item in data["models"])
+
+
+def test_invalid_or_out_of_range_page_is_clamped(client, app):
+    models = [
+        model(f"vendor/model-{index:02d}", f"Model {index:02d}", "", "0.000001", "0.000002")
+        for index in range(1, 31)
+    ]
+    replace_catalog(app.config["DATABASE"], models, "2025-01-01T00:00:00Z")
+    login(client)
+
+    for requested_page in ("0", "-2", "abc"):
+        data = client.get(f"/api/models?page={requested_page}").get_json()
+        assert data["page"] == 1
+        assert len(data["models"]) == 25
+
+    clamped = client.get("/api/models?page=999").get_json()
+    assert clamped["page"] == 2
+    assert len(clamped["models"]) == 5
+
+
+def test_empty_catalog_reports_single_page(client, app):
+    replace_catalog(app.config["DATABASE"], [], "2025-01-01T00:00:00Z")
+    login(client)
+
+    data = client.get("/api/models").get_json()
+
+    assert data == {
+        "models": [],
+        "page": 1,
+        "pages": 1,
+        "total": 0,
+        "per_page": 25,
+        "refreshed_at": "2025-01-01T00:00:00Z",
+    }

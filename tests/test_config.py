@@ -3,7 +3,7 @@ from __future__ import annotations
 import pytest
 
 from price_catalog import create_app
-from price_catalog.config import load_config
+from price_catalog.config import load_config, load_env_file
 
 
 def test_missing_required_environment_values_fail_closed():
@@ -43,3 +43,26 @@ def test_create_app_uses_test_config(required_app_config):
     assert app.testing is True
     assert app.config["DATABASE"] == required_app_config["DATABASE"]
     assert app.secret_key == "test-session-secret"
+
+
+def test_load_env_file_fills_missing_values_without_overriding_shell(tmp_path):
+    env_file = tmp_path / ".env"
+    env_file.write_text(
+        "OPENROUTER_API_KEY=file-key\n"
+        "APP_USERNAME=file-user\n"
+        "APP_PASSWORD=file-password\n"
+        "APP_SESSION_SECRET=file-session-secret\n"
+        "DATABASE=file.sqlite3\n",
+        encoding="utf-8",
+    )
+    environ = {"APP_USERNAME": "shell-user"}
+
+    load_env_file(env_file, environ)
+
+    assert environ == {
+        "APP_USERNAME": "shell-user",
+        "OPENROUTER_API_KEY": "file-key",
+        "APP_PASSWORD": "file-password",
+        "APP_SESSION_SECRET": "file-session-secret",
+        "DATABASE": "file.sqlite3",
+    }

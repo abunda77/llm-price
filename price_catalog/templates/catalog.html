@@ -57,8 +57,14 @@
 
       <section class="results-section" aria-label="Daftar model">
         <div class="results-heading">
-          <h2>Model tersedia</h2>
-          <p id="results-status" class="muted" role="status">{{ models|length }} model</p>
+          <div>
+            <h2>Model tersedia</h2>
+            <p id="results-status" class="muted" role="status">{{ models|length }} model</p>
+          </div>
+          <div class="comparison-tools">
+            <span id="compare-count" class="muted">0 dari 2 dipilih</span>
+            <button id="compare-button" class="button button-primary" type="button" disabled>Bandingkan</button>
+          </div>
         </div>
         <div class="table-wrap">
           <table>
@@ -69,24 +75,44 @@
                 <th scope="col">Konteks</th>
                 <th scope="col">Harga input (USD / 1M tokens)</th>
                 <th scope="col">Harga output (USD / 1M tokens)</th>
+                <th scope="col">Pilih untuk compare</th>
+                <th scope="col">Detail</th>
               </tr>
             </thead>
             <tbody id="model-rows">
               {% for model in models %}
-                <tr>
+                <tr data-model-id="{{ model.id }}">
                   <td><strong>{{ model.name }}</strong><small>{{ model.id }}</small></td>
                   <td>{{ model.description or "—" }}</td>
                   <td>{{ "{:,}".format(model.context_length) if model.context_length else "—" }}</td>
                   <td>{{ model.prompt_price|price_per_million }}</td>
                   <td>{{ model.completion_price|price_per_million }}</td>
+                  <td><input class="model-compare" type="checkbox" value="{{ model.id }}" aria-label="Pilih {{ model.name }} untuk perbandingan"></td>
+                  <td><button class="button button-quiet view-model" type="button" data-model-id="{{ model.id }}">View</button></td>
                 </tr>
               {% else %}
-                <tr><td colspan="5" class="empty-state">Tidak ada model yang cocok.</td></tr>
+                <tr><td colspan="7" class="empty-state">Tidak ada model yang cocok.</td></tr>
               {% endfor %}
             </tbody>
           </table>
         </div>
       </section>
+
+      <dialog id="detail-dialog" class="model-dialog" aria-labelledby="detail-title">
+        <div class="dialog-heading">
+          <h2 id="detail-title">Detail model</h2>
+          <button class="button button-quiet dialog-close" type="button" data-close-dialog="detail-dialog">Tutup</button>
+        </div>
+        <div id="detail-content" aria-live="polite"></div>
+      </dialog>
+
+      <dialog id="compare-dialog" class="model-dialog" aria-labelledby="compare-title">
+        <div class="dialog-heading">
+          <h2 id="compare-title">Perbandingan model</h2>
+          <button class="button button-quiet dialog-close" type="button" data-close-dialog="compare-dialog">Tutup</button>
+        </div>
+        <div id="compare-content" aria-live="polite"></div>
+      </dialog>
     </main>
   </body>
 </html>

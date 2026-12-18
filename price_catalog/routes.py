@@ -8,8 +8,8 @@ from typing import Callable, TypeVar
 
 from flask import Blueprint, current_app, jsonify, redirect, render_template, request, session, url_for
 
-from .openrouter import OpenRouterError, fetch_models
-from .storage import get_refresh_time, query_models, replace_catalog
+from .openrouter import OpenRouterError, fetch_model, fetch_models
+from .storage import cache_model, get_model, get_refresh_time, query_models, replace_catalog
 
 bp = Blueprint("catalog", __name__)
 View = TypeVar("View", bound=Callable[..., object])
@@ -179,6 +179,33 @@ def models_api():
             "refreshed_at": get_refresh_time(current_app.config["DATABASE"]),
         }
     )
+
+
+@bp.get("/api/models/<path:model_id>")
+@login_required
+def model_detail(model_id: str):
+    record = get_model(current_app.config["DATABASE"], model_id)
+    if record is None:
+        try:
+            record = fetch_model(str(current_app.config["OPENROUTER_API_KEY"]), model_id)
+            if record["id"] != model_id:
+                return jsonify({"error": "Model detail did not match the requested ID"}), 502
+            cache_model(current_app.config["DATABASE"], record)
+        except OpenRouterError as exc:
+            return jsonify({"error": str(exc)}), 502
+    return jsonify(_model_payload(record))
+
+
+@bp.get("/api/compare")
+@login_required
+def compare_models():
+    model_ids = request.args.getlist("model_id")
+    if len(model_ids) != 2 or model_ids[0] == model_ids[1]:
+        return jsonify({"error": "Select exactly two different models"}), 400
+    models = [get_model(current_app.config["DATABASE"], model_id) for model_id in model_ids]
+    if any(model is None for model in models):
+        return jsonify({"error": "Both models must be in the cached catalog"}), 400
+    return jsonify({"models": [_model_payload(model) for model in models]})
 
 
 @bp.get("/api/suggest")

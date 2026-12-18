@@ -4,8 +4,15 @@
   const suggestions = document.querySelector("#suggestions");
   const rows = document.querySelector("#model-rows");
   const status = document.querySelector("#results-status");
+  const compareButton = document.querySelector("#compare-button");
+  const compareCount = document.querySelector("#compare-count");
+  const detailDialog = document.querySelector("#detail-dialog");
+  const detailContent = document.querySelector("#detail-content");
+  const compareDialog = document.querySelector("#compare-dialog");
+  const compareContent = document.querySelector("#compare-content");
   if (!form || !search || !suggestions || !rows || !status) return;
 
+  const selectedModels = new Set();
   let activeIndex = -1;
   let debounceTimer;
   let requestNumber = 0;
@@ -78,7 +85,7 @@
     if (!models.length) {
       const row = document.createElement("tr");
       const cell = document.createElement("td");
-      cell.colSpan = 5;
+      cell.colSpan = 7;
       cell.className = "empty-state";
       cell.textContent = "Tidak ada model yang cocok.";
       row.append(cell);
@@ -100,9 +107,29 @@
       addCell(row, model.context_length ? Number(model.context_length).toLocaleString() : "—");
       addCell(row, formatPrice(model.prompt_price), "price-cell");
       addCell(row, formatPrice(model.completion_price), "price-cell");
+
+      const compareCell = document.createElement("td");
+      const checkbox = document.createElement("input");
+      checkbox.type = "checkbox";
+      checkbox.className = "model-compare";
+      checkbox.value = model.id;
+      checkbox.checked = selectedModels.has(model.id);
+      checkbox.setAttribute("aria-label", `Pilih ${model.name} untuk perbandingan`);
+      compareCell.append(checkbox);
+      row.append(compareCell);
+
+      const actionCell = document.createElement("td");
+      const viewButton = document.createElement("button");
+      viewButton.type = "button";
+      viewButton.className = "button button-quiet view-model";
+      viewButton.dataset.modelId = model.id;
+      viewButton.textContent = "View";
+      actionCell.append(viewButton);
+      row.append(actionCell);
       rows.append(row);
     }
     status.textContent = `${models.length} model`;
+    updateCompareCount();
   }
 
   async function loadModels() {
@@ -134,6 +161,131 @@
       if (requestId === requestNumber) showSuggestions([]);
     }
   }
+
+  function updateCompareCount() {
+    if (compareCount) compareCount.textContent = `${selectedModels.size} dari 2 dipilih`;
+    if (compareButton) compareButton.disabled = selectedModels.size !== 2;
+  }
+
+  function appendDetailField(container, label, value) {
+    const row = document.createElement("div");
+    row.className = "detail-field";
+    const heading = document.createElement("strong");
+    heading.textContent = label;
+    const content = document.createElement("span");
+    content.textContent = value || "Not available";
+    row.append(heading, content);
+    container.append(row);
+  }
+
+  function renderDetail(model) {
+    detailContent.replaceChildren();
+    const heading = document.createElement("p");
+    heading.className = "model-id";
+    heading.textContent = model.id;
+    detailContent.append(heading);
+    appendDetailField(detailContent, "Description", model.description);
+    appendDetailField(detailContent, "Input price (USD / 1M tokens)", formatPrice(model.prompt_price));
+    appendDetailField(detailContent, "Output price (USD / 1M tokens)", formatPrice(model.completion_price));
+    appendDetailField(detailContent, "Context length", model.context_length ? Number(model.context_length).toLocaleString() : null);
+    appendDetailField(detailContent, "Input modalities", (model.input_modalities || []).join(", "));
+    appendDetailField(detailContent, "Output modalities", (model.output_modalities || []).join(", "));
+  }
+
+  function openModelPath(modelId) {
+    return modelId.split("/").map(encodeURIComponent).join("/");
+  }
+
+  async function showDetail(modelId) {
+    detailContent.textContent = "Memuat detail…";
+    detailDialog.showModal();
+    try {
+      const response = await fetch(`/api/models/${openModelPath(modelId)}`, { headers: { Accept: "application/json" } });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || "Detail model tidak tersedia.");
+      document.querySelector("#detail-title").textContent = data.name;
+      renderDetail(data);
+    } catch (error) {
+      detailContent.textContent = error.message;
+    }
+  }
+
+  function renderComparison(models) {
+    compareContent.replaceChildren();
+    const table = document.createElement("table");
+    table.className = "comparison-table";
+    const head = document.createElement("thead");
+    const headingRow = document.createElement("tr");
+    for (const label of ["Informasi", models[0].name, models[1].name]) {
+      const cell = document.createElement("th");
+      cell.scope = "col";
+      cell.textContent = label;
+      headingRow.append(cell);
+    }
+    head.append(headingRow);
+    table.append(head);
+    const body = document.createElement("tbody");
+    const fields = [
+      ["Model ID", (model) => model.id],
+      ["Description", (model) => model.description],
+      ["Input price (USD / 1M tokens)", (model) => formatPrice(model.prompt_price)],
+      ["Output price (USD / 1M tokens)", (model) => formatPrice(model.completion_price)],
+      ["Context length", (model) => model.context_length ? Number(model.context_length).toLocaleString() : null],
+      ["Input modalities", (model) => (model.input_modalities || []).join(", ")],
+      ["Output modalities", (model) => (model.output_modalities || []).join(", ")],
+    ];
+    for (const [label, valueFor] of fields) {
+      const row = document.createElement("tr");
+      for (const value of [label, valueFor(models[0]), valueFor(models[1])]) {
+        const cell = document.createElement("td");
+        cell.textContent = value || "Not available";
+        row.append(cell);
+      }
+      body.append(row);
+    }
+    table.append(body);
+    compareContent.append(table);
+  }
+
+  rows.addEventListener("click", (event) => {
+    const button = event.target.closest(".view-model");
+    if (button) showDetail(button.dataset.modelId);
+  });
+
+  rows.addEventListener("change", (event) => {
+    const checkbox = event.target.closest(".model-compare");
+    if (!checkbox) return;
+    if (checkbox.checked && selectedModels.size >= 2) {
+      checkbox.checked = false;
+      status.textContent = "Pilih maksimal dua model.";
+      return;
+    }
+    if (checkbox.checked) selectedModels.add(checkbox.value);
+    else selectedModels.delete(checkbox.value);
+    updateCompareCount();
+  });
+
+  if (compareButton) {
+    compareButton.addEventListener("click", async () => {
+      if (selectedModels.size !== 2) return;
+      const query = new URLSearchParams();
+      for (const id of selectedModels) query.append("model_id", id);
+      compareContent.textContent = "Memuat perbandingan…";
+      compareDialog.showModal();
+      try {
+        const response = await fetch(`/api/compare?${query.toString()}`, { headers: { Accept: "application/json" } });
+        const data = await response.json();
+        if (!response.ok) throw new Error(data.error || "Perbandingan tidak tersedia.");
+        renderComparison(data.models);
+      } catch (error) {
+        compareContent.textContent = error.message;
+      }
+    });
+  }
+
+  document.querySelectorAll("[data-close-dialog]").forEach((button) => {
+    button.addEventListener("click", () => document.getElementById(button.dataset.closeDialog).close());
+  });
 
   search.addEventListener("input", () => {
     const query = search.value;
@@ -184,4 +336,6 @@
   document.addEventListener("click", (event) => {
     if (!form.contains(event.target)) setSuggestionsVisible(false);
   });
+
+  updateCompareCount();
 })();

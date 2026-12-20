@@ -1,0 +1,204 @@
+<!doctype html>
+<html lang="id">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Harga Model Kie.ai</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=Geist:wght@400;500;600&family=JetBrains+Mono:wght@400;500;600&display=swap">
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+    <script defer src="{{ url_for('static', filename='kie.js') }}"></script>
+  </head>
+  <body>
+    <header class="topbar">
+      <div class="topbar__inner">
+        <span class="wordmark">Katalog Kie.ai</span>
+        <nav class="topbar__nav" aria-label="Sumber katalog">
+          <a class="topbar__link" href="{{ url_for('catalog.index') }}">OpenRouter</a>
+          <a class="topbar__link topbar__link--current" href="{{ url_for('kie.index') }}" aria-current="page">Kie.ai</a>
+        </nav>
+        <p class="label topbar__meta">Terakhir diperbarui: <time>{{ refreshed_at or "Belum pernah" }}</time></p>
+        <div class="topbar__actions">
+          <form method="post" action="{{ url_for('kie.refresh') }}">
+            <button class="button button-primary" type="submit">Refresh harga Kie.ai</button>
+          </form>
+          <form method="post" action="{{ url_for('catalog.logout') }}">
+            <button class="button button-quiet" type="submit">Keluar</button>
+          </form>
+        </div>
+      </div>
+    </header>
+
+    <main class="shell">
+      <header class="page-head">
+        <h1>Harga model Kie.ai</h1>
+        <p class="page-head__lede">Satu baris per model. Harga terendah ditampilkan per unit yang dipakai model tersebut (per gambar, per detik, per video, per 1M token, dan lain-lain); daftar varian lengkap ada di Detail.</p>
+      </header>
+
+      <section class="workspace" aria-labelledby="search-title">
+        <div class="workspace__head">
+          <h2 id="search-title" class="workspace__title">Cari dan filter model</h2>
+          <p class="label">Filter berlaku otomatis</p>
+        </div>
+        <form id="filters" class="filters" method="get" action="{{ url_for('kie.index') }}">
+          <div class="field field--search search-field">
+            <label class="field-label" for="search">Model, provider, atau varian</label>
+            <div class="search-field__control">
+              <svg class="search-field__icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
+                <circle cx="7" cy="7" r="4.5"></circle>
+                <path d="M10.5 10.5 14 14" stroke-linecap="round"></path>
+              </svg>
+              <input id="search" name="q" type="text" value="{{ filters.q }}" autocomplete="off"
+                     role="combobox" aria-autocomplete="list" aria-expanded="false"
+                     aria-controls="suggestions" placeholder="Contoh: kling, seedream, 1080p">
+              <ul id="suggestions" class="suggestions" role="listbox" hidden></ul>
+            </div>
+          </div>
+
+          <div class="field">
+            <label class="field-label" for="interface_type">Tipe</label>
+            <div class="select">
+              <select id="interface_type" name="interface_type">
+                <option value="" {% if not filters.interface_type %}selected{% endif %}>Semua tipe</option>
+                {% for option in options.types %}
+                  <option value="{{ option }}" {% if filters.interface_type == option %}selected{% endif %}>{{ option }}</option>
+                {% endfor %}
+              </select>
+            </div>
+          </div>
+
+          <div class="field">
+            <label class="field-label" for="provider">Provider</label>
+            <div class="select">
+              <select id="provider" name="provider">
+                <option value="" {% if not filters.provider %}selected{% endif %}>Semua provider</option>
+                {% for option in options.providers %}
+                  <option value="{{ option }}" {% if filters.provider == option %}selected{% endif %}>{{ option }}</option>
+                {% endfor %}
+              </select>
+            </div>
+          </div>
+
+          <div class="field">
+            <label class="field-label" for="unit">Unit</label>
+            <div class="select">
+              <select id="unit" name="unit">
+                <option value="" {% if not filters.unit %}selected{% endif %}>Semua unit</option>
+                {% for option in options.units %}
+                  <option value="{{ option }}" {% if filters.unit == option %}selected{% endif %}>{{ option }}</option>
+                {% endfor %}
+              </select>
+            </div>
+          </div>
+
+          <fieldset class="price-filters">
+            <legend>Harga (USD per unit)</legend>
+            <div class="price-pair">
+              <input name="price_min" type="number" min="0" step="any" value="{{ filters.price_min }}" placeholder="Min" aria-label="Harga minimum">
+              <input name="price_max" type="number" min="0" step="any" value="{{ filters.price_max }}" placeholder="Max" aria-label="Harga maksimum">
+            </div>
+          </fieldset>
+
+          <div class="field field--sort">
+            <label class="field-label" for="sort">Urutkan</label>
+            <div class="select">
+              <select id="sort" name="sort">
+                <option value="name" {% if sort == "name" %}selected{% endif %}>Nama</option>
+                <option value="lowest" {% if sort == "lowest" %}selected{% endif %}>Harga terendah</option>
+              </select>
+            </div>
+          </div>
+
+          <button class="button button-quiet filters__submit" type="submit">Terapkan</button>
+        </form>
+      </section>
+
+      <section class="results" id="results" aria-label="Daftar model">
+        <div class="results__bar">
+          <div>
+            <h2 class="results__title">Model tersedia</h2>
+            <p id="results-status" class="label results__status" role="status">{% if total %}Menampilkan {{ range_start }}–{{ range_end }} dari {{ total }} model{% else %}0 model{% endif %}</p>
+          </div>
+          <div class="compare-tools">
+            <span id="compare-count" class="label compare-count">0 dari 2 dipilih</span>
+            <button id="compare-button" class="button button-primary" type="button" disabled>Bandingkan</button>
+          </div>
+        </div>
+
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th scope="col">Model</th>
+                <th scope="col">Tipe</th>
+                <th scope="col">Provider</th>
+                <th scope="col" class="col-num">Harga terendah</th>
+                <th scope="col" class="col-num">Varian</th>
+                <th scope="col">Bandingkan</th>
+                <th scope="col">Detail</th>
+              </tr>
+            </thead>
+            <tbody id="model-rows">
+              {% for model in models %}
+                <tr data-model-id="{{ model.id }}">
+                  <td data-label="Model">
+                    <div class="model-cell">
+                      <strong>{{ model.name }}</strong>
+                      <small>{{ model.id }}</small>
+                    </div>
+                  </td>
+                  <td data-label="Tipe"><span class="desc">{{ model.types|join(", ") }}</span></td>
+                  <td data-label="Provider"><span class="desc">{{ model.provider or "—" }}</span></td>
+                  <td data-label="Harga terendah" class="col-num">
+                    {% for item in model.lowest %}
+                      <span class="num kie-price">{{ item.usd_price|kie_price }} {{ item.unit }}</span>
+                    {% endfor %}
+                  </td>
+                  <td data-label="Varian" class="col-num"><span class="num">{{ model.variant_count }}</span></td>
+                  <td data-label="Bandingkan">
+                    <input class="model-compare" type="checkbox" value="{{ model.id }}" aria-label="Pilih {{ model.name }} untuk perbandingan">
+                  </td>
+                  <td data-label="Detail">
+                    <button class="button button-quiet button-small view-model" type="button" data-model-id="{{ model.id }}">Detail</button>
+                  </td>
+                </tr>
+              {% else %}
+                <tr><td colspan="7" class="empty-state">Tidak ada model yang cocok.</td></tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+        <nav id="pagination" class="pagination" aria-label="Navigasi halaman"
+             data-page="{{ page }}" data-pages="{{ pages }}" data-total="{{ total }}" data-per-page="{{ per_page }}">
+          <button id="prev-page" class="button button-quiet" type="button" {% if page <= 1 %}disabled{% endif %}>Sebelumnya</button>
+          <span id="page-info" class="label">Halaman {{ page }} dari {{ pages }}</span>
+          <button id="next-page" class="button button-quiet" type="button" {% if page >= pages %}disabled{% endif %}>Berikutnya</button>
+        </nav>
+      </section>
+    </main>
+
+    <footer class="colophon label">
+      <div class="colophon__inner">
+        <span>Kie.ai · Katalog harga model</span>
+        <span>Sumber data situs Kie.ai · cache SQLite lokal</span>
+      </div>
+    </footer>
+
+    <dialog id="detail-dialog" class="dialog" aria-labelledby="detail-title">
+      <div class="dialog__head">
+        <h2 id="detail-title" class="dialog__title">Detail model</h2>
+        <button class="button button-quiet button-small" type="button" data-close-dialog="detail-dialog">Tutup</button>
+      </div>
+      <div id="detail-content" class="dialog__body" aria-live="polite"></div>
+    </dialog>
+
+    <dialog id="compare-dialog" class="dialog" aria-labelledby="compare-title">
+      <div class="dialog__head">
+        <h2 id="compare-title" class="dialog__title">Perbandingan model</h2>
+        <button class="button button-quiet button-small" type="button" data-close-dialog="compare-dialog">Tutup</button>
+      </div>
+      <div id="compare-content" class="dialog__body" aria-live="polite"></div>
+    </dialog>
+  </body>
+</html>

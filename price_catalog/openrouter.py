@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import re
 from collections.abc import Mapping
 from typing import Any
 from urllib.error import HTTPError, URLError
@@ -137,6 +138,34 @@ def fetch_models(api_key: str) -> list[ModelRecord]:
         return [normalize_model(record) for record in records]
     except (OpenRouterError, TypeError) as exc:
         raise OpenRouterError("OpenRouter returned a malformed model catalog") from exc
+
+
+def fetch_full_description(model_id: str) -> str | None:
+    """OpenRouter's API truncates descriptions, so read the full text from the model page."""
+    request = Request(
+        f"https://openrouter.ai/{quote(model_id, safe='/')}",
+        headers={"User-Agent": "price-llm/1.0", "Accept": "text/html"},
+    )
+    try:
+        with urlopen(request, timeout=REQUEST_TIMEOUT_SECONDS) as response:
+            page = response.read().decode("utf-8")
+    except (HTTPError, URLError, TimeoutError, OSError, UnicodeDecodeError) as exc:
+        raise OpenRouterError("OpenRouter request failed") from exc
+    for block in re.findall(
+        r'<script[^>]*type="application/ld\+json"[^>]*>(.*?)</script>', page, re.S
+    ):
+        try:
+            data = json.loads(block)
+        except json.JSONDecodeError:
+            continue
+        if (
+            isinstance(data, dict)
+            and data.get("@type") == "SoftwareApplication"
+            and isinstance(data.get("description"), str)
+            and data["description"].strip()
+        ):
+            return data["description"].strip()
+    return None
 
 
 def fetch_model(api_key: str, model_id: str) -> ModelRecord:

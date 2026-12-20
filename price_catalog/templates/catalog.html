@@ -14,6 +14,10 @@
     <header class="topbar">
       <div class="topbar__inner">
         <span class="wordmark">Katalog OpenRouter</span>
+        <nav class="topbar__nav" aria-label="Sumber katalog">
+          <a class="topbar__link topbar__link--current" href="{{ url_for('catalog.index') }}" aria-current="page">OpenRouter</a>
+          <a class="topbar__link" href="{{ url_for('kie.index') }}">Kie.ai</a>
+        </nav>
         <p class="label topbar__meta">Terakhir diperbarui: <time>{{ refreshed_at or "Belum pernah" }}</time></p>
         <div class="topbar__actions">
           <form method="post" action="{{ url_for('catalog.refresh') }}">
@@ -106,6 +110,7 @@
                 <th scope="col" class="col-num">Harga output <span class="th-unit">USD / 1M tokens</span></th>
                 <th scope="col">Bandingkan</th>
                 <th scope="col">Detail</th>
+                <th scope="col">Playground</th>
               </tr>
             </thead>
             <tbody id="model-rows">
@@ -133,9 +138,12 @@
                   <td data-label="Detail">
                     <button class="button button-quiet button-small view-model" type="button" data-model-id="{{ model.id }}">Detail</button>
                   </td>
+                  <td data-label="Playground">
+                    <a class="button button-quiet button-small" href="https://openrouter.ai/chat?models={{ model.id|urlencode }}" target="_blank" rel="noopener noreferrer">Playground</a>
+                  </td>
                 </tr>
               {% else %}
-                <tr><td colspan="7" class="empty-state">Tidak ada model yang cocok.</td></tr>
+                <tr><td colspan="8" class="empty-state">Tidak ada model yang cocok.</td></tr>
               {% endfor %}
             </tbody>
           </table>

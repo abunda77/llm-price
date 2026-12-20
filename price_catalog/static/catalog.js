@@ -97,7 +97,7 @@
     if (!models.length) {
       const row = document.createElement("tr");
       const cell = document.createElement("td");
-      cell.colSpan = 7;
+      cell.colSpan = 8;
       cell.className = "empty-state";
       cell.textContent = "Tidak ada model yang cocok.";
       row.append(cell);
@@ -181,6 +181,17 @@
       viewButton.textContent = "Detail";
       actionCell.append(viewButton);
       row.append(actionCell);
+
+      const playgroundCell = document.createElement("td");
+      playgroundCell.dataset.label = "Playground";
+      const playgroundLink = document.createElement("a");
+      playgroundLink.className = "button button-quiet button-small";
+      playgroundLink.href = `https://openrouter.ai/chat?models=${encodeURIComponent(model.id)}`;
+      playgroundLink.target = "_blank";
+      playgroundLink.rel = "noopener noreferrer";
+      playgroundLink.textContent = "Playground";
+      playgroundCell.append(playgroundLink);
+      row.append(playgroundCell);
 
       rows.append(row);
     }

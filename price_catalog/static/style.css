@@ -212,6 +212,9 @@ code {
   border-color: var(--color-field);
   color: var(--color-ink);
 }
+a.button:hover {
+  text-decoration: none;
+}
 
 .button-small {
   min-height: 32px;
@@ -773,6 +776,11 @@ select:focus {
     width: 6.5rem;
   }
 
+  .data-table th:nth-child(8),
+  .data-table td[data-label="Playground"] {
+    width: 8rem;
+  }
+
   .desc {
     -webkit-line-clamp: 2;
   }
@@ -1244,4 +1252,69 @@ dialog.dialog::backdrop {
   .button-small {
     min-height: 40px;
   }
+}
+
+/* ── Source switcher ──────────────────────────────────────────────────── */
+.topbar__nav {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2xs);
+}
+.topbar__link {
+  padding: 4px 10px;
+  border: 1px solid var(--color-rule);
+  border-radius: 999px;
+  font-family: var(--font-mono);
+  font-size: var(--text-2xs);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--color-muted);
+  text-decoration: none;
+  white-space: nowrap;
+}
+.topbar__link:hover {
+  color: var(--color-ink);
+  border-color: var(--color-ink-2);
+}
+.topbar__link--current {
+  border-color: var(--color-ink);
+  color: var(--color-ink);
+  background: var(--color-rule-2);
+}
+.kie-price {
+  display: block;
+  white-space: nowrap;
+}
+.variant-table {
+  width: 100%;
+  margin-top: var(--space-md);
+  border-collapse: collapse;
+  font-size: var(--text-sm);
+}
+.variant-table th,
+.variant-table td {
+  padding: var(--space-xs) var(--space-sm) var(--space-xs) 0;
+  border-top: 1px solid var(--color-rule-2);
+  text-align: left;
+  vertical-align: top;
+  overflow-wrap: anywhere;
+}
+.variant-table thead th {
+  border-top: 0;
+  font-family: var(--font-mono);
+  font-size: var(--text-2xs);
+  font-weight: 500;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--color-muted);
+}
+.variant-table td:nth-child(2) {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.dialog__subtitle {
+  margin: var(--space-lg) 0 0;
+  font-family: var(--font-display);
+  font-size: var(--text-sm);
+  font-weight: 600;
 }

@@ -8,7 +8,7 @@ from typing import Callable, TypeVar
 
 from flask import Blueprint, current_app, jsonify, redirect, render_template, request, session, url_for
 
-from .openrouter import OpenRouterError, fetch_model, fetch_models
+from .openrouter import OpenRouterError, fetch_full_description, fetch_model, fetch_models
 from .storage import cache_model, get_model, get_refresh_time, query_models, replace_catalog
 
 bp = Blueprint("catalog", __name__)
@@ -225,6 +225,14 @@ def model_detail(model_id: str):
             cache_model(current_app.config["DATABASE"], record)
         except OpenRouterError as exc:
             return jsonify({"error": str(exc)}), 502
+    if (record["description"] or "").rstrip().endswith("..."):
+        try:
+            full = fetch_full_description(model_id)
+        except OpenRouterError:
+            full = None
+        if full:
+            record = {**record, "description": full}
+            cache_model(current_app.config["DATABASE"], record)
     return jsonify(_model_payload(record))
 
 

@@ -32,9 +32,12 @@ def create_app(test_config: dict[str, object] | None = None) -> Flask:
                 "Missing required app configuration: " + ", ".join(missing)
             )
 
+    from .kie_routes import kie_bp
     from .routes import bp
-    from .storage import init_db
+    from .storage import ensure_kie_tables, init_db
 
     app.register_blueprint(bp)
+    app.register_blueprint(kie_bp)
     init_db(str(app.config["DATABASE"]))
+    ensure_kie_tables(str(app.config["DATABASE"]))
     return app

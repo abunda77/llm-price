@@ -33,8 +33,32 @@ $env:SESSION_COOKIE_SECURE = "false"
 `OPENROUTER_API_KEY`, `APP_USERNAME`, `APP_PASSWORD`, and `APP_SESSION_SECRET` are required. `DATABASE` optionally overrides the default database path `instance/models.sqlite3`. `APP_PORT` optionally overrides the listen port, default `5000`. `SESSION_COOKIE_SECURE` defaults to false for localhost over HTTP; enable it when serving the app through HTTPS.
 Do not commit real credentials, API keys, or session secrets. `.env` files and the local SQLite `instance/` directory are ignored by Git.
 
+## Install (Linux)
+```bash
+python3.11 -m venv .venv
+source .venv/bin/activate
+python -m pip install -r requirements.txt
+```
+Create a local `.env` file from `.env.example` and fill in the required values (same as above):
+```bash
+cp .env.example .env
+# Edit .env and fill in real values; do not commit it.
+```
+Alternatively, export values in the shell session:
+```bash
+export OPENROUTER_API_KEY="your-openrouter-api-key"
+export APP_USERNAME="your-login-name"
+export APP_PASSWORD="choose-a-strong-password"
+export APP_SESSION_SECRET="$(python -c 'import secrets; print(secrets.token_hex(32))')"
+export APP_PORT="5000"
+export SESSION_COOKIE_SECURE="false"
+```
 ## Run
 ```powershell
+python app.py
+```
+```bash
+# Linux
 python app.py
 ```
 Open <http://127.0.0.1:5000> (or the port set in `APP_PORT`). The app binds to `127.0.0.1` only. Sign in with `APP_USERNAME` and `APP_PASSWORD`.
